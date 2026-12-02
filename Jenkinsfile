@@ -5,10 +5,23 @@ pipeline {
         pollSCM('* * * * *')
     }
 
+    environment {
+        APP_NAME = 'my-application'
+        APP_VERSION = '1.0'
+        DEPLOY_ENV = 'development'
+    }
+
     stages {
-        stage('Check files') {
+        stage('Info') {
             steps {
-                sh 'ls -la'
+                sh '''
+                    echo "Application: $APP_NAME"
+                    echo "Version: $APP_VERSION"
+                    echo "Environment: $DEPLOY_ENV"
+                    echo "Build: $BUILD_NUMBER"
+                    echo "Job: $JOB_NAME"
+                    echo "Workspace: $WORKSPACE"
+                '''
             }
         }
 

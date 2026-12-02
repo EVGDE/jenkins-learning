@@ -1,0 +1,21 @@
+pipeline {
+    agent any
+
+    triggers {
+        pollSCM('* * * * *')
+    }
+
+    stages {
+        stage('Check files') {
+            steps {
+                sh 'ls -la'
+            }
+        }
+
+        stage('Run application') {
+            steps {
+                sh 'sh app.sh'
+            }
+        }
+    }
+}

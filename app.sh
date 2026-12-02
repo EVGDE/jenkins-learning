@@ -1,4 +1,4 @@
 #!/bin/sh
 
 echo "Hello from GitHub!"
-echo "My first CI/CD project"
+echo "Application version 2.0"

@@ -5,35 +5,37 @@ pipeline {
         pollSCM('* * * * *')
     }
 
-    parameters {
-        choice(
-            name: 'SERVER_IP',
-            choices: ['192.168.1.10', '192.168.1.20', '192.168.1.30']
-        )
-
-        string(
-            name: 'APP_VERSION',
-            defaultValue: '1.0'
-        )
+    environment {
+        IMAGE_NAME = 'my-web-app'
+        CONTAINER_NAME = 'web-dev'
+        APP_PORT = '8081'
     }
 
     stages {
-        stage('Info') {
+        stage('Test') {
             steps {
-                sh 'echo "Server: $SERVER_IP"'
-                sh 'echo "Version: $APP_VERSION"'
+                sh 'grep -q "Hello from Jenkins!" index.html'
             }
         }
 
-        stage('Test') {
+        stage('Build') {
             steps {
-                sh 'sh test.sh'
+                sh 'docker build -t $IMAGE_NAME:$BUILD_NUMBER .'
             }
         }
 
         stage('Deploy') {
             steps {
-                sh 'echo "Deploying version $APP_VERSION to $SERVER_IP"'
+                sh '''
+                    if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+                        docker rm -f "$CONTAINER_NAME"
+                    fi
+
+                    docker run -d \
+                        --name "$CONTAINER_NAME" \
+                        -p 127.0.0.1:$APP_PORT:80 \
+                        "$IMAGE_NAME:$BUILD_NUMBER"
+                '''
             }
         }
     }

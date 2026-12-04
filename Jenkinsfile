@@ -24,6 +24,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'my-web-app'
+        REGISTRY = 'localhost:5000'
     }
 
     stages {
@@ -75,9 +76,31 @@ pipeline {
             }
         }
 
+        stage('Push to Registry') {
+            when {
+                environment name: 'CONTAINER_NAME',
+                            value: 'web-dev'
+            }
+
+            steps {
+                sh '''
+                    docker tag "$IMAGE_NAME:$DEPLOY_TAG" \
+                        "$REGISTRY/$IMAGE_NAME:$DEPLOY_TAG"
+
+                    docker push "$REGISTRY/$IMAGE_NAME:$DEPLOY_TAG"
+                '''
+            }
+        }
+
+        stage('Pull from Registry') {
+            steps {
+                sh 'docker pull "$REGISTRY/$IMAGE_NAME:$DEPLOY_TAG"'
+            }
+        }
+
         stage('Verify Image') {
             steps {
-                sh 'docker image inspect "$IMAGE_NAME:$DEPLOY_TAG"'
+                sh 'docker image inspect "$REGISTRY/$IMAGE_NAME:$DEPLOY_TAG"'
             }
         }
 
@@ -105,7 +128,7 @@ pipeline {
                     docker run -d \
                         --name "$CONTAINER_NAME" \
                         -p 127.0.0.1:$APP_PORT:80 \
-                        "$IMAGE_NAME:$DEPLOY_TAG"
+                        "$REGISTRY/$IMAGE_NAME:$DEPLOY_TAG"
                 '''
             }
         }

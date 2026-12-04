@@ -1,17 +1,43 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+    }
+
     triggers {
         pollSCM('* * * * *')
     }
 
+    parameters {
+        choice(
+            name: 'DEPLOY_ENV',
+            choices: ['DEV', 'PROD']
+        )
+    }
+
     environment {
         IMAGE_NAME = 'my-web-app'
-        CONTAINER_NAME = 'web-dev'
-        APP_PORT = '8081'
     }
 
     stages {
+        stage('Prepare') {
+            steps {
+                script {
+                    if (params.DEPLOY_ENV == 'PROD' &&
+                        !currentBuild.getBuildCauses(
+                            'hudson.model.Cause$UserIdCause'
+                        ).isEmpty()) {
+                        env.CONTAINER_NAME = 'web-prod'
+                        env.APP_PORT = '8082'
+                    } else {
+                        env.CONTAINER_NAME = 'web-dev'
+                        env.APP_PORT = '8081'
+                    }
+                }
+            }
+        }
+
         stage('Test') {
             steps {
                 sh 'grep -q "Hello from Jenkins!" index.html'

@@ -50,6 +50,20 @@ pipeline {
             }
         }
 
+        stage('Approval') {
+            when {
+                environment name: 'CONTAINER_NAME',
+                            value: 'web-prod'
+            }
+
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    input message: 'Deploy to PROD?',
+                          ok: 'Approve'
+                }
+            }
+        }
+
         stage('Deploy') {
             steps {
                 sh '''

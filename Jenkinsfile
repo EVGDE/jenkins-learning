@@ -14,6 +14,12 @@ pipeline {
             name: 'DEPLOY_ENV',
             choices: ['DEV', 'PROD']
         )
+
+        string(
+            name: 'IMAGE_TAG',
+            defaultValue: '',
+            description: 'Docker image tag for PROD'
+        )
     }
 
     environment {
@@ -28,25 +34,50 @@ pipeline {
                         !currentBuild.getBuildCauses(
                             'hudson.model.Cause$UserIdCause'
                         ).isEmpty()) {
+
                         env.CONTAINER_NAME = 'web-prod'
                         env.APP_PORT = '8082'
+
+                        if (!(params.IMAGE_TAG ==~ /[0-9]+/)) {
+                            error('Enter a valid IMAGE_TAG')
+                        }
+
+                        env.DEPLOY_TAG = params.IMAGE_TAG
+
                     } else {
                         env.CONTAINER_NAME = 'web-dev'
                         env.APP_PORT = '8081'
+                        env.DEPLOY_TAG = env.BUILD_NUMBER
                     }
                 }
             }
         }
 
         stage('Test') {
+            when {
+                environment name: 'CONTAINER_NAME',
+                            value: 'web-dev'
+            }
+
             steps {
                 sh 'grep -q "Hello from Jenkins!" index.html'
             }
         }
 
         stage('Build') {
+            when {
+                environment name: 'CONTAINER_NAME',
+                            value: 'web-dev'
+            }
+
             steps {
-                sh 'docker build -t $IMAGE_NAME:$BUILD_NUMBER .'
+                sh 'docker build -t $IMAGE_NAME:$DEPLOY_TAG .'
+            }
+        }
+
+        stage('Verify Image') {
+            steps {
+                sh 'docker image inspect "$IMAGE_NAME:$DEPLOY_TAG"'
             }
         }
 
@@ -58,7 +89,7 @@ pipeline {
 
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
-                    input message: 'Deploy to PROD?',
+                    input message: "Deploy image ${env.DEPLOY_TAG} to PROD?",
                           ok: 'Approve'
                 }
             }
@@ -74,7 +105,7 @@ pipeline {
                     docker run -d \
                         --name "$CONTAINER_NAME" \
                         -p 127.0.0.1:$APP_PORT:80 \
-                        "$IMAGE_NAME:$BUILD_NUMBER"
+                        "$IMAGE_NAME:$DEPLOY_TAG"
                 '''
             }
         }
